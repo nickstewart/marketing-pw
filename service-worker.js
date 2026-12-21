@@ -7,7 +7,7 @@
  * back to the cache when offline. So even if the version is not bumped,
  * an online phone still picks up edits; the cache is only the offline copy.
  */
-const CACHE_VERSION = 'v10-2026-12-21';
+const CACHE_VERSION = 'v11-2026-12-21';
 const CACHE_NAME = 'beer-tasting-' + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -26,7 +26,12 @@ const APP_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_FILES.map((url) => new Request(url, { cache: 'reload' }))))
+      .then((cache) => Promise.all(APP_FILES.map((url) =>
+        fetch(fresh(url), { cache: 'no-store' }).then((response) => {
+          if (!response.ok) throw new Error('Failed to fetch ' + url);
+          return cache.put(url, response);
+        })
+      )))
       .then(() => self.skipWaiting())
   );
 });
@@ -53,8 +58,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(networkFirst(url.pathname + url.search, cacheKey));
 });
 
+/* GitHub Pages' servers may hand out a copy up to 10 minutes old. A unique
+   query string on every request gets the current file instead. */
+function fresh(path) {
+  return path + (path.indexOf('?') === -1 ? '?' : '&') + '_=' + Date.now();
+}
+
 function networkFirst(path, cacheKey) {
-  const fromNetwork = fetch(path, { cache: 'no-store', credentials: 'same-origin' })
+  const fromNetwork = fetch(fresh(path), { cache: 'no-store', credentials: 'same-origin' })
     .then((response) => {
       if (response && response.ok) {
         const copy = response.clone();
