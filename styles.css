@@ -212,15 +212,18 @@ textarea.input { min-height: 180px; resize: vertical; line-height: 1.45; }
 
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
   padding: 4px;
   margin-bottom: 20px;
   border-radius: calc(var(--radius) + 4px);
   background: var(--surface-2);
 }
 .segmented button {
-  min-height: 52px;
+  min-height: 56px;
+  padding: 4px 6px;
+  font-size: 16px;
+  line-height: 1.2;
   border: 0;
   border-radius: var(--radius);
   background: transparent;

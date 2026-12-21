@@ -241,7 +241,8 @@
       '</div>' +
       '<div class="segmented" role="group" aria-label="Sort order">' +
         '<button type="button" data-sort="brewery" aria-pressed="' + (prefs.sort === 'brewery') + '">Brewery order</button>' +
-        '<button type="button" data-sort="score" aria-pressed="' + (prefs.sort === 'score') + '">Highest average</button>' +
+        '<button type="button" data-sort="breweryScore" aria-pressed="' + (prefs.sort === 'breweryScore') + '">Top breweries</button>' +
+        '<button type="button" data-sort="score" aria-pressed="' + (prefs.sort === 'score') + '">Top beers</button>' +
       '</div>' +
       '<div id="results"></div>';
 
@@ -323,10 +324,29 @@
     return { total: mine.length, scored: avgs.length, avg: avg };
   }
 
+  /* Highest first; unscored last. */
+  function compareAverages(a, b) {
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return b - a;
+  }
+
+  function stableSort(list, cmp) {
+    return list
+      .map(function (item, i) { return { item: item, i: i }; })
+      .sort(function (a, b) { return cmp(a.item, b.item) || a.i - b.i; })
+      .map(function (x) { return x.item; });
+  }
+
+  function sortByAverage(beers) {
+    return stableSort(beers, function (a, b) { return compareAverages(average(a), average(b)); });
+  }
+
   function updateFoldAll(beers) {
     var btn = document.getElementById('foldAll');
     if (!btn) return;
-    var show = prefs.sort === 'brewery' && !searching();
+    var show = prefs.sort !== 'score' && !searching();
     btn.hidden = !show;
     if (!show) return;
     var anyOpen = breweryNames(beers).some(function (n) { return openBreweries[n]; });
@@ -351,13 +371,7 @@
 
     var html = '';
     if (prefs.sort === 'score') {
-      var sorted = filtered.slice().sort(function (a, b) {
-        var aa = average(a), bb = average(b);
-        if (aa === null && bb === null) return 0;
-        if (aa === null) return 1;
-        if (bb === null) return -1;
-        return bb - aa;
-      });
+      var sorted = sortByAverage(filtered);
       html = '<ul class="rows">' + sorted.map(function (b) { return rowHtml(b, true); }).join('') + '</ul>';
     } else {
       var groups = [];
@@ -367,6 +381,17 @@
         if (!byBrewery[key]) { byBrewery[key] = []; groups.push(key); }
         byBrewery[key].push(b);
       });
+      if (prefs.sort === 'breweryScore') {
+        // Best brewery first; ties go to the one with more scored beers.
+        // Breweries with nothing scored keep brewery order at the bottom.
+        var statsFor = {};
+        groups.forEach(function (g) { statsFor[g] = breweryStats(beers, g); });
+        groups = stableSort(groups, function (a, b) {
+          return compareAverages(statsFor[a].avg, statsFor[b].avg) ||
+            statsFor[b].scored - statsFor[a].scored;
+        });
+        groups.forEach(function (g) { byBrewery[g] = sortByAverage(byBrewery[g]); });
+      }
       html = groups.map(function (g, i) {
         var list = byBrewery[g];
         // Stats always cover the whole brewery, even while searching.
