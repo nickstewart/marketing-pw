@@ -921,7 +921,8 @@
   /* ---------------- Start-up ---------------- */
 
   function loadSeed() {
-    return fetch('/beers.json', { cache: 'no-cache' })
+    // The changing query string gets past GitHub's 10-minute server cache.
+    return fetch('/beers.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
@@ -937,14 +938,57 @@
       });
   }
 
+  var lastCheck = Date.now();
+  var swReg = null;
+
   loadSeed().then(function (list) {
     seed = list.filter(function (b) { return b && b.id; });
     route();
   });
 
+  /* A Home Screen app is rarely restarted: iOS just brings it back. So when it
+     comes back to the front, look for a newer beer list and a newer app. */
+  function checkForUpdates() {
+    if (Date.now() - lastCheck < 15000) return;
+    lastCheck = Date.now();
+    if (swReg) swReg.update().catch(function () { /* offline */ });
+    loadSeed().then(function (list) {
+      var fresh = list.filter(function (b) { return b && b.id; });
+      if (JSON.stringify(fresh) === JSON.stringify(seed)) return;
+      seed = fresh;
+      // Redraw now unless a beer is open (that would interrupt typing);
+      // the list picks up the change when you go back to it.
+      if (!/^#\/beer\//.test(location.hash)) route();
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkForUpdates();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) checkForUpdates(); });
+
   if ('serviceWorker' in navigator) {
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloading = false;
+    // A new version of the app has taken over: reload to use it, but not in
+    // the middle of scoring a beer.
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) { hadController = true; return; }
+      if (reloading) return;
+      var reloadNow = function () {
+        if (reloading) return;
+        reloading = true;
+        window.location.reload();
+      };
+      if (!/^#\/beer\//.test(location.hash)) reloadNow();
+      else window.addEventListener('hashchange', function once() {
+        window.removeEventListener('hashchange', once);
+        reloadNow();
+      });
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('/service-worker.js', { scope: '/' }).then(function (reg) {
+        swReg = reg;
         reg.update();
       }).catch(function () { /* offline support unavailable */ });
     });

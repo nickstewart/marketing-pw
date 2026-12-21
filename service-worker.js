@@ -7,7 +7,7 @@
  * back to the cache when offline. So even if the version is not bumped,
  * an online phone still picks up edits; the cache is only the offline copy.
  */
-const CACHE_VERSION = 'v8-2026-12-21';
+const CACHE_VERSION = 'v9-2026-12-21';
 const CACHE_NAME = 'beer-tasting-' + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -50,11 +50,11 @@ self.addEventListener('fetch', (event) => {
 
   // Page loads (including #/beer/... routes) are all served by index.html.
   const cacheKey = request.mode === 'navigate' ? '/index.html' : url.pathname;
-  event.respondWith(networkFirst(url.pathname, cacheKey));
+  event.respondWith(networkFirst(url.pathname + url.search, cacheKey));
 });
 
 function networkFirst(path, cacheKey) {
-  const fromNetwork = fetch(path, { cache: 'no-cache', credentials: 'same-origin' })
+  const fromNetwork = fetch(path, { cache: 'no-store', credentials: 'same-origin' })
     .then((response) => {
       if (response && response.ok) {
         const copy = response.clone();

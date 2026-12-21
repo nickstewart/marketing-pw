@@ -36,10 +36,14 @@ editing any code.
 
 ## Releasing changes
 
-When you change any file, also change `CACHE_VERSION` at the top of
+When you change any app file, also change `CACHE_VERSION` at the top of
 `service-worker.js` (for example to today's date). The app always tries the
 network first, so an online phone gets the new files on the next launch
 anyway; the version bump also clears the old offline copy.
+
+Changes to `beers.json` need no version bump: the app checks for a newer
+list each time it is opened or brought back to the front, and redraws the
+list if anything changed.
 
 ## Backups
 
