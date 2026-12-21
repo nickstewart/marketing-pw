@@ -22,6 +22,10 @@
   var seed = [];        // array from beers.json
   var store = loadStore();
   var prefs = loadJSON(PREFS_KEY, { query: '', sort: 'brewery' });
+  if (!prefs.collapsed || typeof prefs.collapsed !== 'object') prefs.collapsed = {};
+  // While searching, every matching brewery opens; folding one then is only
+  // temporary and does not change the saved state.
+  var searchCollapsed = {};
   var listScrollY = 0;
   var inAppNavigations = 0;
   var currentRoute = '';
@@ -225,7 +229,8 @@
     var scored = beers.filter(function (b) { return average(b) !== null; }).length;
 
     app.innerHTML =
-      '<div class="summary"><strong>' + scored + ' of ' + beers.length + ' scored</strong></div>' +
+      '<div class="summary"><strong>' + scored + ' of ' + beers.length + ' scored</strong>' +
+        '<button type="button" class="btn btn-small" id="foldAll"></button></div>' +
       '<div class="search">' +
         '<label for="search" class="label" hidden>Search</label>' +
         '<input id="search" class="input" type="search" placeholder="Search beers, breweries, styles" ' +
@@ -240,6 +245,7 @@
     var search = document.getElementById('search');
     search.addEventListener('input', function () {
       prefs.query = search.value;
+      searchCollapsed = {};
       savePrefs();
       renderResults(beers);
     });
@@ -258,6 +264,28 @@
       });
     });
 
+    document.getElementById('foldAll').addEventListener('click', function () {
+      var names = breweryNames(beers);
+      var anyOpen = names.some(function (n) { return !prefs.collapsed[n]; });
+      prefs.collapsed = {};
+      if (anyOpen) names.forEach(function (n) { prefs.collapsed[n] = true; });
+      savePrefs();
+      renderResults(beers);
+    });
+
+    document.getElementById('results').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-brewery]');
+      if (!btn) return;
+      var name = btn.getAttribute('data-brewery');
+      var state = searching() ? searchCollapsed : prefs.collapsed;
+      if (state[name]) delete state[name]; else state[name] = true;
+      if (!searching()) savePrefs();
+      var open = !state[name];
+      btn.setAttribute('aria-expanded', String(open));
+      btn.closest('.group').classList.toggle('is-collapsed', !open);
+      updateFoldAll(beers);
+    });
+
     renderResults(beers);
 
     if (prevRoute && /^#\/beer\//.test(prevRoute)) {
@@ -267,7 +295,31 @@
     }
   }
 
+  function searching() {
+    return normalise(prefs.query).trim() !== '';
+  }
+
+  function breweryNames(beers) {
+    var names = [];
+    beers.forEach(function (b) {
+      var key = b.brewery || 'Unknown brewery';
+      if (names.indexOf(key) === -1) names.push(key);
+    });
+    return names;
+  }
+
+  function updateFoldAll(beers) {
+    var btn = document.getElementById('foldAll');
+    if (!btn) return;
+    var show = prefs.sort === 'brewery' && !searching();
+    btn.hidden = !show;
+    if (!show) return;
+    var anyOpen = breweryNames(beers).some(function (n) { return !prefs.collapsed[n]; });
+    btn.textContent = anyOpen ? 'Collapse all' : 'Expand all';
+  }
+
   function renderResults(beers) {
+    updateFoldAll(beers);
     var results = document.getElementById('results');
     var q = normalise(prefs.query).trim();
     var terms = q ? q.split(/\s+/) : [];
@@ -300,9 +352,20 @@
         if (!byBrewery[key]) { byBrewery[key] = []; groups.push(key); }
         byBrewery[key].push(b);
       });
-      html = groups.map(function (g) {
-        return '<section class="group"><h2>' + esc(g) + '</h2><ul class="rows">' +
-          byBrewery[g].map(function (b) { return rowHtml(b, false); }).join('') +
+      var state = searching() ? searchCollapsed : prefs.collapsed;
+      html = groups.map(function (g, i) {
+        var list = byBrewery[g];
+        var done = list.filter(function (b) { return average(b) !== null; }).length;
+        var open = !state[g];
+        var listId = 'grp-' + i;
+        return '<section class="group' + (open ? '' : ' is-collapsed') + '">' +
+          '<h2><button type="button" class="group-toggle" data-brewery="' + esc(g) + '" aria-expanded="' + open + '" aria-controls="' + listId + '">' +
+            '<span class="group-chevron" aria-hidden="true">›</span>' +
+            '<span class="group-name">' + esc(g) + '</span>' +
+            '<span class="group-count">' + done + ' of ' + list.length + ' scored</span>' +
+          '</button></h2>' +
+          '<ul class="rows" id="' + listId + '">' +
+          list.map(function (b) { return rowHtml(b, false); }).join('') +
           '</ul></section>';
       }).join('');
     }
