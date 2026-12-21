@@ -523,8 +523,9 @@
           return compareAverages(statsFor[a].avg, statsFor[b].avg) ||
             statsFor[b].scored - statsFor[a].scored;
         });
-        groups.forEach(function (g) { byBrewery[g] = sortByAverage(byBrewery[g]); });
       }
+      // Inside every brewery: highest average first, unscored beers last.
+      groups.forEach(function (g) { byBrewery[g] = sortByAverage(byBrewery[g]); });
       var canReorder = prefs.sort === 'brewery' && !searching() && groups.length > 1;
       html = groups.map(function (g, i) {
         var list = byBrewery[g];
