@@ -22,7 +22,10 @@
   var seed = [];        // array from beers.json
   var store = loadStore();
   var prefs = loadJSON(PREFS_KEY, { query: '', sort: 'brewery' });
-  if (!prefs.collapsed || typeof prefs.collapsed !== 'object') prefs.collapsed = {};
+  delete prefs.collapsed; // no longer saved: the list opens fully collapsed
+  // Breweries the user has opened since the app started. Everything starts
+  // collapsed each time the app is opened.
+  var openBreweries = {};
   // While searching, every matching brewery opens; folding one then is only
   // temporary and does not change the saved state.
   var searchCollapsed = {};
@@ -266,10 +269,9 @@
 
     document.getElementById('foldAll').addEventListener('click', function () {
       var names = breweryNames(beers);
-      var anyOpen = names.some(function (n) { return !prefs.collapsed[n]; });
-      prefs.collapsed = {};
-      if (anyOpen) names.forEach(function (n) { prefs.collapsed[n] = true; });
-      savePrefs();
+      var anyOpen = names.some(function (n) { return openBreweries[n]; });
+      openBreweries = {};
+      if (!anyOpen) names.forEach(function (n) { openBreweries[n] = true; });
       renderResults(beers);
     });
 
@@ -277,10 +279,14 @@
       var btn = e.target.closest('[data-brewery]');
       if (!btn) return;
       var name = btn.getAttribute('data-brewery');
-      var state = searching() ? searchCollapsed : prefs.collapsed;
-      if (state[name]) delete state[name]; else state[name] = true;
-      if (!searching()) savePrefs();
-      var open = !state[name];
+      var open;
+      if (searching()) {
+        if (searchCollapsed[name]) delete searchCollapsed[name]; else searchCollapsed[name] = true;
+        open = !searchCollapsed[name];
+      } else {
+        if (openBreweries[name]) delete openBreweries[name]; else openBreweries[name] = true;
+        open = !!openBreweries[name];
+      }
       btn.setAttribute('aria-expanded', String(open));
       btn.closest('.group').classList.toggle('is-collapsed', !open);
       updateFoldAll(beers);
@@ -314,7 +320,7 @@
     var show = prefs.sort === 'brewery' && !searching();
     btn.hidden = !show;
     if (!show) return;
-    var anyOpen = breweryNames(beers).some(function (n) { return !prefs.collapsed[n]; });
+    var anyOpen = breweryNames(beers).some(function (n) { return openBreweries[n]; });
     btn.textContent = anyOpen ? 'Collapse all' : 'Expand all';
   }
 
@@ -352,11 +358,10 @@
         if (!byBrewery[key]) { byBrewery[key] = []; groups.push(key); }
         byBrewery[key].push(b);
       });
-      var state = searching() ? searchCollapsed : prefs.collapsed;
       html = groups.map(function (g, i) {
         var list = byBrewery[g];
         var done = list.filter(function (b) { return average(b) !== null; }).length;
-        var open = !state[g];
+        var open = searching() ? !searchCollapsed[g] : !!openBreweries[g];
         var listId = 'grp-' + i;
         return '<section class="group' + (open ? '' : ' is-collapsed') + '">' +
           '<h2><button type="button" class="group-toggle" data-brewery="' + esc(g) + '" aria-expanded="' + open + '" aria-controls="' + listId + '">' +
