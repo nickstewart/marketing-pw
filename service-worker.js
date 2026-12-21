@@ -7,7 +7,7 @@
  * back to the cache when offline. So even if the version is not bumped,
  * an online phone still picks up edits; the cache is only the offline copy.
  */
-const CACHE_VERSION = 'v7-2026-12-21';
+const CACHE_VERSION = 'v8-2026-12-21';
 const CACHE_NAME = 'beer-tasting-' + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 3000;
 
