@@ -755,7 +755,9 @@
         ['id', 'brewery', 'beer', 'style'].concat(USER_FIELDS).forEach(function (f) { out[f] = b[f]; });
         if (b.custom) { out.custom = true; out.added = b.added || null; }
         return out;
-      })
+      }),
+      // The "My order" brewery order, if it has been changed from the default.
+      breweryOrder: prefs.breweryOrder.length ? applyBreweryOrder(breweryNames(allBeers())) : []
     };
   }
 
@@ -791,6 +793,13 @@
     });
     if (!count) throw new Error('No beers found in that backup.');
     saveStore();
+    if (data && Array.isArray(data.breweryOrder)) {
+      var order = data.breweryOrder.filter(function (n) { return typeof n === 'string' && n; });
+      if (order.length) {
+        prefs.breweryOrder = order;
+        savePrefs();
+      }
+    }
     return count;
   }
 
@@ -805,13 +814,13 @@
     app.innerHTML =
       '<section class="card">' +
         '<h2>Save a backup</h2>' +
-        '<p>Saves every beer and score as a JSON file. On iPhone choose “Save to Files”.</p>' +
+        '<p>Saves every beer and score, and your brewery order, as a JSON file. On iPhone choose “Save to Files”.</p>' +
         '<button type="button" class="btn btn-primary" id="exportBtn">Export backup file</button>' +
         '<button type="button" class="btn" id="copyBtn">Copy backup to clipboard</button>' +
       '</section>' +
       '<section class="card">' +
         '<h2>Restore</h2>' +
-        '<p>Beers in the backup replace what is on this phone. Beers not in the backup are left alone.</p>' +
+        '<p>Beers in the backup replace what is on this phone. Beers not in the backup are left alone. Your brewery order comes back too.</p>' +
         '<label class="btn file-btn">Import from a file<input type="file" id="importFile" accept="application/json,.json,text/plain"></label>' +
       '</section>' +
       '<section class="card">' +
