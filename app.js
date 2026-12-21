@@ -22,6 +22,7 @@
   var seed = [];        // array from beers.json
   var store = loadStore();
   var prefs = loadJSON(PREFS_KEY, { query: '', sort: 'brewery' });
+  if (!Array.isArray(prefs.breweryOrder)) prefs.breweryOrder = [];
   delete prefs.collapsed; // no longer saved: the list opens fully collapsed
   // Breweries the user has opened since the app started. Everything starts
   // collapsed each time the app is opened.
@@ -240,7 +241,7 @@
           'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="' + esc(prefs.query) + '">' +
       '</div>' +
       '<div class="segmented" role="group" aria-label="Sort order">' +
-        '<button type="button" data-sort="brewery" aria-pressed="' + (prefs.sort === 'brewery') + '">Brewery order</button>' +
+        '<button type="button" data-sort="brewery" aria-pressed="' + (prefs.sort === 'brewery') + '">My order</button>' +
         '<button type="button" data-sort="breweryScore" aria-pressed="' + (prefs.sort === 'breweryScore') + '">Top breweries</button>' +
         '<button type="button" data-sort="score" aria-pressed="' + (prefs.sort === 'score') + '">Top beers</button>' +
       '</div>' +
@@ -293,6 +294,7 @@
       updateFoldAll(beers);
     });
 
+    setupReorder(document.getElementById('results'), beers);
     renderResults(beers);
 
     if (prevRoute && /^#\/beer\//.test(prevRoute)) {
@@ -322,6 +324,135 @@
     var avgs = mine.map(average).filter(function (a) { return a !== null; });
     var avg = avgs.length ? avgs.reduce(function (x, y) { return x + y; }, 0) / avgs.length : null;
     return { total: mine.length, scored: avgs.length, avg: avg };
+  }
+
+  /* "My order": breweries the user has dragged into place come first, in that
+     order; any others (new ones) follow in their usual order. */
+  function applyBreweryOrder(groups) {
+    var order = prefs.breweryOrder;
+    return stableSort(groups, function (a, b) {
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      if (ia === -1) ia = Infinity;
+      if (ib === -1) ib = Infinity;
+      return ia === ib ? 0 : (ia < ib ? -1 : 1);
+    });
+  }
+
+  function saveOrderFromDom(results) {
+    var shown = Array.prototype.map.call(results.querySelectorAll('.group'), function (g) {
+      return g.getAttribute('data-group');
+    });
+    var rest = prefs.breweryOrder.filter(function (n) { return shown.indexOf(n) === -1; });
+    prefs.breweryOrder = shown.concat(rest);
+    savePrefs();
+  }
+
+  /* Drag a brewery by its handle. While dragging, every brewery folds down to
+     its header so the list is short and easy to move through. */
+  function setupReorder(results, beers) {
+    var drag = null;
+
+    function groupsList() { return Array.prototype.slice.call(results.querySelectorAll('.group')); }
+
+    function start(e, handle) {
+      var el = handle.closest('.group');
+      var grab = e.clientY - el.getBoundingClientRect().top;
+      results.classList.add('reordering');
+      var items = groupsList();
+      var tops = items.map(function (g) { return g.getBoundingClientRect().top + window.scrollY; });
+      var index = items.indexOf(el);
+      var step = items.length > 1 ? Math.abs(tops[1] - tops[0]) : el.offsetHeight;
+      el.classList.add('dragging');
+      drag = { el: el, handle: handle, id: e.pointerId, grab: grab, items: items, tops: tops,
+               from: index, to: index, step: step, y: e.clientY, raf: 0 };
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      layout();
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+
+    function layout() {
+      var d = drag;
+      var top = d.y + window.scrollY - d.grab;
+      var offset = top - d.tops[d.from];
+      d.el.style.transform = 'translateY(' + offset + 'px)';
+      var centre = top + d.el.offsetHeight / 2;
+      var to = 0;
+      d.items.forEach(function (g, i) {
+        if (i !== d.from && d.tops[i] + g.offsetHeight / 2 < centre) to++;
+      });
+      d.to = to;
+      d.items.forEach(function (g, i) {
+        if (i === d.from) return;
+        var shift = 0;
+        if (d.from < d.to && i > d.from && i <= d.to) shift = -d.step;
+        if (d.from > d.to && i < d.from && i >= d.to) shift = d.step;
+        g.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+      });
+    }
+
+    function autoScroll() {
+      if (!drag) return;
+      var edge = 110;
+      var bottomEdge = window.innerHeight - 170; // above the tab bar
+      var speed = 0;
+      if (drag.y < edge) speed = -Math.ceil((edge - drag.y) / 8);
+      else if (drag.y > bottomEdge) speed = Math.ceil((drag.y - bottomEdge) / 8);
+      if (speed) { window.scrollBy(0, speed); layout(); }
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+
+    function finish(commit) {
+      var d = drag;
+      if (!d) return;
+      drag = null;
+      cancelAnimationFrame(d.raf);
+      d.items.forEach(function (g) { g.style.transform = ''; });
+      d.el.classList.remove('dragging');
+      results.classList.remove('reordering');
+      if (commit && d.to !== d.from) {
+        var ref = d.items.filter(function (g) { return g !== d.el; })[d.to] || null;
+        results.insertBefore(d.el, ref);
+        saveOrderFromDom(results);
+        toast('Order saved');
+      }
+    }
+
+    results.addEventListener('pointerdown', function (e) {
+      var handle = e.target.closest('.drag-handle');
+      if (!handle || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      start(e, handle);
+    });
+    results.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      e.preventDefault();
+      drag.y = e.clientY;
+      layout();
+    });
+    results.addEventListener('pointerup', function (e) {
+      if (drag && e.pointerId === drag.id) finish(true);
+    });
+    results.addEventListener('pointercancel', function (e) {
+      if (drag && e.pointerId === drag.id) finish(false);
+    });
+    // Belt and braces for iOS: stop the page scrolling under a drag.
+    results.addEventListener('touchmove', function (e) {
+      if (drag) e.preventDefault();
+    }, { passive: false });
+
+    // Keyboard: arrow keys on a handle move that brewery one place.
+    results.addEventListener('keydown', function (e) {
+      var handle = e.target.closest('.drag-handle');
+      if (!handle || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      var el = handle.closest('.group');
+      var sib = e.key === 'ArrowUp' ? el.previousElementSibling : el.nextElementSibling;
+      if (!sib) return;
+      if (e.key === 'ArrowUp') results.insertBefore(el, sib);
+      else results.insertBefore(sib, el);
+      saveOrderFromDom(results);
+      handle.focus();
+    });
   }
 
   /* Highest first; unscored last. */
@@ -381,7 +512,9 @@
         if (!byBrewery[key]) { byBrewery[key] = []; groups.push(key); }
         byBrewery[key].push(b);
       });
-      if (prefs.sort === 'breweryScore') {
+      if (prefs.sort === 'brewery') {
+        groups = applyBreweryOrder(groups);
+      } else if (prefs.sort === 'breweryScore') {
         // Best brewery first; ties go to the one with more scored beers.
         // Breweries with nothing scored keep brewery order at the bottom.
         var statsFor = {};
@@ -392,20 +525,24 @@
         });
         groups.forEach(function (g) { byBrewery[g] = sortByAverage(byBrewery[g]); });
       }
+      var canReorder = prefs.sort === 'brewery' && !searching() && groups.length > 1;
       html = groups.map(function (g, i) {
         var list = byBrewery[g];
         // Stats always cover the whole brewery, even while searching.
         var stats = breweryStats(beers, g);
         var open = searching() ? !searchCollapsed[g] : !!openBreweries[g];
         var listId = 'grp-' + i;
-        return '<section class="group' + (open ? '' : ' is-collapsed') + '">' +
-          '<h2><button type="button" class="group-toggle" data-brewery="' + esc(g) + '" aria-expanded="' + open + '" aria-controls="' + listId + '">' +
+        return '<section class="group' + (open ? '' : ' is-collapsed') + '" data-group="' + esc(g) + '">' +
+          '<div class="group-head"><h2><button type="button" class="group-toggle" data-brewery="' + esc(g) + '" aria-expanded="' + open + '" aria-controls="' + listId + '">' +
             '<span class="group-chevron" aria-hidden="true">›</span>' +
             '<span class="group-text"><span class="group-name">' + esc(g) + '</span>' +
               '<span class="group-count">' + stats.total + ' beer' + (stats.total === 1 ? '' : 's') + ' · ' + stats.scored + ' scored</span></span>' +
             '<span class="row-score' + (stats.avg !== null ? ' has-score' : '') + '" aria-label="Brewery average ' +
               (stats.avg === null ? 'not scored' : fmtAvg(stats.avg)) + '">' + fmtAvg(stats.avg) + '</span>' +
           '</button></h2>' +
+          (canReorder ? '<button type="button" class="drag-handle" aria-label="Move ' + esc(g) + '. Drag, or use the up and down arrow keys">' +
+            '<span aria-hidden="true">≡</span></button>' : '') +
+          '</div>' +
           '<ul class="rows" id="' + listId + '">' +
           list.map(function (b) { return rowHtml(b, false); }).join('') +
           '</ul></section>';

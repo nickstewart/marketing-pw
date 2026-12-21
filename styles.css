@@ -239,21 +239,61 @@ textarea.input { min-height: 180px; resize: vertical; line-height: 1.45; }
 .summary .btn-small { width: auto; min-height: 48px; padding: 8px 16px; font-size: 16px; margin: 0; }
 
 .group { margin-bottom: 10px; }
-.group h2 { margin: 0; font-size: inherit; }
+.group h2 { flex: 1; min-width: 0; margin: 0; font-size: inherit; }
+.group-head {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow: hidden;
+}
 .group-toggle {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
+  height: 100%;
   min-height: 64px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+  border: 0;
+  background: transparent;
   text-align: left;
   touch-action: manipulation;
 }
-.group-toggle:active { background: var(--surface-2); }
+.group-toggle:active { background: var(--border); }
+.drag-handle {
+  flex: none;
+  width: 60px;
+  min-height: 64px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 30px;
+  line-height: 1;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.drag-handle:active { background: var(--border); color: var(--text); }
+
+/* While dragging: fold every brewery to its header and lift the moving one. */
+.reordering .group .rows { display: none; }
+.reordering .group { margin-bottom: 10px !important; transition: transform .15s ease; }
+.reordering .group-chevron { transform: rotate(0deg); }
+.reordering .group.dragging {
+  position: relative;
+  z-index: 3;
+  transition: none;
+}
+.reordering .group.dragging .group-head {
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px rgba(0,0,0,.28);
+}
+.reordering { -webkit-user-select: none; user-select: none; }
 .group-chevron {
   flex: none;
   width: 24px;
