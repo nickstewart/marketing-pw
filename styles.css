@@ -242,8 +242,8 @@ textarea.input { min-height: 180px; resize: vertical; line-height: 1.45; }
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 56px;
-  padding: 8px 16px 8px 12px;
+  min-height: 64px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
@@ -262,15 +262,19 @@ textarea.input { min-height: 180px; resize: vertical; line-height: 1.45; }
   transition: transform .15s;
 }
 .group.is-collapsed .group-chevron { transform: rotate(0deg); }
+.group-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .group-name {
-  flex: 1;
-  min-width: 0;
   font-size: 17px;
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.group-count { flex: none; font-size: 15px; color: var(--muted); }
+.group-count { font-size: 15px; color: var(--muted); }
+.group-toggle .row-score { background: var(--surface); }
+.group-toggle .row-score.has-score { background: var(--selected-bg); }
 .group .rows { margin-top: 4px; }
 .group.is-collapsed .rows { display: none; }
 .group:not(.is-collapsed) { margin-bottom: 24px; }

@@ -314,6 +314,15 @@
     return names;
   }
 
+  /* Brewery average = mean of the averages of its scored beers, so each
+     beer counts once however many categories were scored. */
+  function breweryStats(beers, name) {
+    var mine = beers.filter(function (b) { return (b.brewery || 'Unknown brewery') === name; });
+    var avgs = mine.map(average).filter(function (a) { return a !== null; });
+    var avg = avgs.length ? avgs.reduce(function (x, y) { return x + y; }, 0) / avgs.length : null;
+    return { total: mine.length, scored: avgs.length, avg: avg };
+  }
+
   function updateFoldAll(beers) {
     var btn = document.getElementById('foldAll');
     if (!btn) return;
@@ -360,14 +369,17 @@
       });
       html = groups.map(function (g, i) {
         var list = byBrewery[g];
-        var done = list.filter(function (b) { return average(b) !== null; }).length;
+        // Stats always cover the whole brewery, even while searching.
+        var stats = breweryStats(beers, g);
         var open = searching() ? !searchCollapsed[g] : !!openBreweries[g];
         var listId = 'grp-' + i;
         return '<section class="group' + (open ? '' : ' is-collapsed') + '">' +
           '<h2><button type="button" class="group-toggle" data-brewery="' + esc(g) + '" aria-expanded="' + open + '" aria-controls="' + listId + '">' +
             '<span class="group-chevron" aria-hidden="true">›</span>' +
-            '<span class="group-name">' + esc(g) + '</span>' +
-            '<span class="group-count">' + done + ' of ' + list.length + ' scored</span>' +
+            '<span class="group-text"><span class="group-name">' + esc(g) + '</span>' +
+              '<span class="group-count">' + stats.total + ' beer' + (stats.total === 1 ? '' : 's') + ' · ' + stats.scored + ' scored</span></span>' +
+            '<span class="row-score' + (stats.avg !== null ? ' has-score' : '') + '" aria-label="Brewery average ' +
+              (stats.avg === null ? 'not scored' : fmtAvg(stats.avg)) + '">' + fmtAvg(stats.avg) + '</span>' +
           '</button></h2>' +
           '<ul class="rows" id="' + listId + '">' +
           list.map(function (b) { return rowHtml(b, false); }).join('') +
