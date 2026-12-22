@@ -770,6 +770,20 @@
     "notes": ""
   },
   {
+    "id": "mash-gang--chug-xpa",
+    "brewery": "Mash Gang",
+    "beer": "Chug XPA",
+    "style": "XPA",
+    "taste": null,
+    "aroma": null,
+    "body": null,
+    "aftertaste": null,
+    "buyAgain": "",
+    "price": null,
+    "abv": null,
+    "notes": ""
+  },
+  {
     "id": "collider--lager",
     "brewery": "Collider",
     "beer": "Lager",
