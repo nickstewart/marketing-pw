@@ -280,6 +280,20 @@
     "notes": ""
   },
   {
+    "id": "infinite-session--hazy",
+    "brewery": "Infinite Session",
+    "beer": "Hazy",
+    "style": "Hazy IPA",
+    "taste": null,
+    "aroma": null,
+    "body": null,
+    "aftertaste": null,
+    "buyAgain": "",
+    "price": null,
+    "abv": null,
+    "notes": ""
+  },
+  {
     "id": "lucky-saint--unfiltered-lager",
     "brewery": "Lucky Saint",
     "beer": "Unfiltered Lager",
