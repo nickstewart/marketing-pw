@@ -656,5 +656,47 @@
     "price": null,
     "abv": null,
     "notes": ""
+  },
+  {
+    "id": "collider--lager",
+    "brewery": "Collider",
+    "beer": "Lager",
+    "style": "Lager",
+    "taste": null,
+    "aroma": null,
+    "body": null,
+    "aftertaste": null,
+    "buyAgain": "",
+    "price": null,
+    "abv": null,
+    "notes": ""
+  },
+  {
+    "id": "collider--session-ipa",
+    "brewery": "Collider",
+    "beer": "Session IPA",
+    "style": "Session IPA",
+    "taste": null,
+    "aroma": null,
+    "body": null,
+    "aftertaste": null,
+    "buyAgain": "",
+    "price": null,
+    "abv": null,
+    "notes": ""
+  },
+  {
+    "id": "collider--peach-lager",
+    "brewery": "Collider",
+    "beer": "Peach Lager",
+    "style": "Flavoured Lager",
+    "taste": null,
+    "aroma": null,
+    "body": null,
+    "aftertaste": null,
+    "buyAgain": "",
+    "price": null,
+    "abv": null,
+    "notes": ""
   }
 ]
