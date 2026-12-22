@@ -252,6 +252,20 @@
     "notes": ""
   },
   {
+    "id": "lucky-saint--weissbier",
+    "brewery": "Lucky Saint",
+    "beer": "Weissbier",
+    "style": "Wheat Beer",
+    "taste": null,
+    "aroma": null,
+    "body": null,
+    "aftertaste": null,
+    "buyAgain": "",
+    "price": null,
+    "abv": null,
+    "notes": ""
+  },
+  {
     "id": "drop-bear--tropical-ipa",
     "brewery": "Drop Bear",
     "beer": "Tropical IPA",
